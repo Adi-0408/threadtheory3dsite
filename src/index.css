@@ -1,0 +1,295 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-display: 'Archivo', 'Space Grotesk', system-ui, sans-serif;
+    --font-sans: 'Space Grotesk', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', 'DM Mono', ui-monospace, monospace;
+    --bg-ivory: #EFEDE8;
+    --ink-dark: #141414;
+    --chrome-light: #F7F7F5;
+    --chrome-mid: #B8B7B2;
+    --chrome-dark: #6D6C68;
+  }
+
+  html {
+    background-color: #EFEDE8;
+    color: #141414;
+    font-family: var(--font-sans);
+    scroll-behavior: auto;
+    overflow-x: clip;
+  }
+
+  body {
+    margin: 0;
+    background-color: #EFEDE8;
+    color: #141414;
+    overflow-x: clip;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  @media (pointer: fine) {
+    body.custom-cursor-active,
+    body.custom-cursor-active * {
+      cursor: none !important;
+    }
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+  font-variation-settings: "wdth" 116;
+}
+
+.font-expanded {
+  font-family: var(--font-display);
+  font-variation-settings: "wdth" 125;
+}
+
+.font-mono-tech {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Studio brushed chrome rail effect */
+.chrome-rail {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.96) 0%,
+    rgba(218, 217, 213, 0.95) 28%,
+    rgba(132, 131, 127, 0.92) 56%,
+    rgba(242, 241, 238, 0.96) 80%,
+    rgba(165, 164, 159, 0.92) 100%
+  );
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.14),
+    0 1px 0 rgba(255, 255, 255, 0.5) inset;
+}
+
+.chrome-rod {
+  background: linear-gradient(
+    90deg,
+    rgba(160, 159, 154, 0.85) 0%,
+    rgba(250, 249, 247, 0.98) 42%,
+    rgba(120, 119, 115, 0.9) 75%,
+    rgba(220, 219, 215, 0.9) 100%
+  );
+}
+
+/* Rolling text hover micro-interaction */
+.rolling-text-wrap {
+  position: relative;
+  display: inline-flex;
+  overflow: hidden;
+  vertical-align: bottom;
+}
+
+.rolling-text-inner {
+  display: inline-block;
+  transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.rolling-text-clone {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  width: 100%;
+  display: inline-block;
+  transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.group:hover .rolling-text-inner,
+.rolling-trigger:hover .rolling-text-inner {
+  transform: translateY(-100%);
+}
+
+.group:hover .rolling-text-clone,
+.rolling-trigger:hover .rolling-text-clone {
+  transform: translateY(-100%);
+}
+
+/* Animated editorial link underline */
+.editorial-link {
+  position: relative;
+  display: inline-block;
+}
+
+.editorial-link::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: -2px;
+  width: 100%;
+  height: 1px;
+  background-color: currentColor;
+  transform: scaleX(0);
+  transform-origin: right center;
+  transition: transform 0.38s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.editorial-link:hover::after,
+.editorial-link:focus-visible::after {
+  transform: scaleX(1);
+  transform-origin: left center;
+}
+
+/* Vertical stripe theme pattern for Verdant */
+.pattern-verdant-stripes {
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(235, 232, 220, 0.055) 0px,
+    rgba(235, 232, 220, 0.055) 36px,
+    rgba(10, 24, 14, 0.14) 36px,
+    rgba(10, 24, 14, 0.14) 72px
+  );
+}
+
+/* Subtle diagonal woven twill overlay for other dark themes */
+.pattern-micro-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.028) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.028) 1px, transparent 1px);
+  background-size: 72px 72px;
+}
+
+/* Keyframes */
+@keyframes shakeHorizontal {
+  0%, 100% { transform: translateX(0); }
+  18% { transform: translateX(-7px); }
+  36% { transform: translateX(6px); }
+  54% { transform: translateX(-5px); }
+  72% { transform: translateX(4px); }
+  90% { transform: translateX(-2px); }
+}
+
+.animate-shake {
+  animation: shakeHorizontal 0.44s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+/* Seamless infinite horizontal ticker strip */
+@keyframes marqueeStrip {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.marquee-strip-track {
+  display: flex;
+  width: max-content;
+  animation: marqueeStrip 28s linear infinite;
+  will-change: transform;
+}
+
+.marquee-strip-wrap:hover .marquee-strip-track {
+  animation-play-state: paused;
+}
+
+/* Custom sleek scrollbar for drawers & modals */
+.subtle-scroll::-webkit-scrollbar {
+  width: 4px;
+}
+.subtle-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.subtle-scroll::-webkit-scrollbar-thumb {
+  background: rgba(20, 20, 20, 0.18);
+  border-radius: 9999px;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rolling-text-inner,
+  .rolling-text-clone,
+  .editorial-link::after {
+    transition-duration: 0.01ms !important;
+  }
+  .marquee-strip-track,
+  .thank-you-fill-rise,
+  .thank-you-wave-front,
+  .thank-you-wave-back {
+    animation: none !important;
+  }
+}
+
+/* Footer THANK YOU liquid-wave fill animation */
+@keyframes thankYouFillRise {
+  0% {
+    transform: translate3d(0, 356px, 0);
+    opacity: 0;
+  }
+  3% {
+    transform: translate3d(0, 346px, 0);
+    opacity: 1;
+  }
+  78% {
+    transform: translate3d(0, -22px, 0);
+    opacity: 1;
+  }
+  91% {
+    transform: translate3d(0, -22px, 0);
+    opacity: 1;
+  }
+  97% {
+    transform: translate3d(0, -22px, 0);
+    opacity: 0;
+  }
+  98.5% {
+    transform: translate3d(0, 356px, 0);
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(0, 356px, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes thankYouWaveFront {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-580px, 0, 0);
+  }
+}
+
+@keyframes thankYouWaveBack {
+  0% {
+    transform: translate3d(-680px, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.thank-you-fill-idle {
+  transform: translate3d(0, 356px, 0);
+  opacity: 0;
+}
+
+.thank-you-fill-rise {
+  animation: thankYouFillRise 4.8s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.thank-you-wave-front {
+  animation: thankYouWaveFront 3.6s linear infinite;
+  will-change: transform;
+}
+
+.thank-you-wave-back {
+  animation: thankYouWaveBack 4.7s linear infinite;
+  will-change: transform;
+}
