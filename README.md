@@ -32,7 +32,7 @@ Import this repository as a Vite project. Use `npm run build` as the build comma
 
 ## Features
 
-- **Cinematic Opening Sequence**: Editorial Thread Theory splash with an animated monogram, wordmark, progress line, and lift transition into the showroom. Plays once per browser session, supports reduced motion, and can be skipped with the button or `Esc` and replayed from the footer.
+- **Cinematic Opening Sequence**: Editorial Thread Theory splash with an animated monogram, wordmark, progress line, and lift transition into the showroom. Plays on every page load, supports reduced motion, and can be skipped with the button or `Esc` and replayed from the footer.
 - **Animated Collection**: Browse all 56 pieces through a capsule filtered showroom rail with spring transitions, garment rotation, quick add sizes, and direct product inspection.
 - **Physics-Driven Interactive Clothing Rack**: Drag with mouse, swipe on touch, use horizontal/vertical trackpad wheel, Prev/Next buttons, or keyboard arrows (`←` / `→`). Garments hang from a brushed chrome rail and swing proportionally to velocity around their hanger hooks with clamped pendulum damping and rubber-band edge elasticity.
 - **Hover Front-to-Back Rotation**: Hovering any hanging shirt smoothly turns it (and its hanger) around its vertical axis (`rotateY` with perspective), swapping cleanly to the back at the edge-on midpoint with responsive lighting and shadow.

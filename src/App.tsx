@@ -7,7 +7,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { GarmentSize, PRODUCTS, Product } from './data/products';
 import { WARDROBE_PRODUCTS } from './data/wardrobe';
 import { GarmentGlobalDefs } from './components/Garment';
-import { Preloader, SESSION_INTRO_KEY } from './components/Preloader';
+import { Preloader } from './components/Preloader';
 import { Cursor, CursorMode } from './components/Cursor';
 import { Nav, NavSection } from './components/Nav';
 import { Rack } from './components/Rack';
@@ -58,16 +58,10 @@ function loadBagFromStorage(): BagItem[] {
 export function App() {
   const [reducedMotion, setReducedMotion] = useState(false);
 
-  // Intro session sequence state
-  const [introPlayed, setIntroPlayed] = useState<boolean>(() => {
-    try {
-      return sessionStorage.getItem(SESSION_INTRO_KEY) === '1';
-    } catch {
-      return false;
-    }
-  });
+  // Play the opening on every fresh page load.
+  const [introPlayed, setIntroPlayed] = useState(false);
   const [introPhase, setIntroPhase] = useState<'logo' | 'rail' | 'hangers' | 'wordmark' | 'done'>(
-    introPlayed ? 'done' : 'logo'
+    'logo'
   );
 
   // Navigation & Rack Filtering (New Arrivals is the working interactive rack at top)
@@ -343,11 +337,6 @@ export function App() {
   }, []);
 
   const handleReplayIntro = useCallback(() => {
-    try {
-      sessionStorage.removeItem(SESSION_INTRO_KEY);
-    } catch {
-      // Ignore
-    }
     setSelectedProductId(null);
     scrollToElement(0);
     setIntroPhase('logo');
@@ -376,7 +365,7 @@ export function App() {
         reducedMotion={reducedMotion}
       />
 
-      {/* Opening Sequence (once per browser session, skippable) */}
+      {/* Opening Sequence (every page load, skippable) */}
       {!introPlayed && (
         <Preloader
           reducedMotion={reducedMotion}

@@ -7,7 +7,6 @@ interface PreloaderProps {
   reducedMotion: boolean;
 }
 
-export const SESSION_INTRO_KEY = 'thread-theory-intro-played';
 const ease = [0.16, 1, 0.3, 1] as const;
 
 /** A short editorial opening that lifts to reveal the animated showroom. */
@@ -18,11 +17,6 @@ export const Preloader: React.FC<PreloaderProps> = ({ onPhaseChange, onComplete,
   const finish = useCallback(() => {
     if (finished.current) return;
     finished.current = true;
-    try {
-      sessionStorage.setItem(SESSION_INTRO_KEY, '1');
-    } catch {
-      // The intro still works when storage is unavailable.
-    }
     setVisible(false);
     onPhaseChange?.('done');
     onComplete();
@@ -30,8 +24,8 @@ export const Preloader: React.FC<PreloaderProps> = ({ onPhaseChange, onComplete,
 
   useEffect(() => {
     if (reducedMotion) {
-      finish();
-      return;
+      const timer = window.setTimeout(finish, 1200);
+      return () => window.clearTimeout(timer);
     }
     onPhaseChange?.('logo');
     const timers = [
@@ -57,7 +51,7 @@ export const Preloader: React.FC<PreloaderProps> = ({ onPhaseChange, onComplete,
         <motion.div
           key="thread-theory-splash"
           initial={{ y: 0 }}
-          exit={{ y: '-100%', transition: { duration: 0.95, ease } }}
+          exit={reducedMotion ? { opacity: 0, transition: { duration: 0 } } : { y: '-100%', transition: { duration: 0.95, ease } }}
           className="fixed inset-0 z-[90] overflow-hidden bg-[#EFEDE8] text-[#171715] select-none will-change-transform"
           aria-label="Thread Theory opening sequence"
         >
@@ -68,7 +62,7 @@ export const Preloader: React.FC<PreloaderProps> = ({ onPhaseChange, onComplete,
 
           <div className="absolute inset-0 flex flex-col items-center justify-center px-6 text-center">
             <motion.div
-              initial={{ opacity: 0, y: 28, rotate: -8 }}
+              initial={reducedMotion ? false : { opacity: 0, y: 28, rotate: -8 }}
               animate={{ opacity: 1, y: 0, rotate: 0 }}
               transition={{ duration: 0.8, ease }}
               className="relative mb-8 flex h-20 w-20 sm:h-24 sm:w-24 items-center justify-center border border-[#171715]/35 rounded-full"
@@ -76,7 +70,7 @@ export const Preloader: React.FC<PreloaderProps> = ({ onPhaseChange, onComplete,
               <span className="font-expanded text-[26px] sm:text-[30px] font-semibold tracking-[-0.14em] pr-1">TT</span>
               <motion.span
                 aria-hidden="true"
-                initial={{ scaleY: 0 }}
+                initial={reducedMotion ? false : { scaleY: 0 }}
                 animate={{ scaleY: 1 }}
                 transition={{ delay: 0.4, duration: 0.8, ease }}
                 style={{ transformOrigin: 'top' }}
@@ -85,7 +79,7 @@ export const Preloader: React.FC<PreloaderProps> = ({ onPhaseChange, onComplete,
             </motion.div>
             <div className="overflow-hidden pt-1">
               <motion.h1
-                initial={{ y: '110%' }}
+                initial={reducedMotion ? false : { y: '110%' }}
                 animate={{ y: 0 }}
                 transition={{ delay: 0.3, duration: 0.9, ease }}
                 className="font-expanded text-[clamp(1.9rem,7.5vw,7rem)] font-semibold leading-[0.9] tracking-[-0.075em] uppercase whitespace-nowrap"
@@ -94,7 +88,7 @@ export const Preloader: React.FC<PreloaderProps> = ({ onPhaseChange, onComplete,
               </motion.h1>
             </div>
             <motion.p
-              initial={{ opacity: 0, y: 12 }}
+              initial={reducedMotion ? false : { opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.72, duration: 0.65, ease }}
               className="mt-5 font-mono-tech text-[10px] sm:text-xs uppercase tracking-[0.32em] text-[#716C64]"
@@ -110,7 +104,7 @@ export const Preloader: React.FC<PreloaderProps> = ({ onPhaseChange, onComplete,
               </div>
               <div className="h-px bg-[#171715]/20 overflow-hidden">
                 <motion.div
-                  initial={{ scaleX: 0 }}
+                  initial={reducedMotion ? false : { scaleX: 0 }}
                   animate={{ scaleX: 1 }}
                   transition={{ duration: 1.45, ease: [0.65, 0, 0.35, 1] }}
                   style={{ transformOrigin: 'left' }}
