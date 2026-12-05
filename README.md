@@ -28,7 +28,7 @@ npm run preview
 
 Import this repository as a Vite project. Use `npm run build` as the build command and `dist` as the output directory. No environment variables are required for the local demo storefront.
 
-Set `SITE_URL` to the public origin during production builds (for example `https://your-domain.example`). This adds absolute canonical and image URLs to the generated product pages. The showroom is still a demo, so Product structured data does not claim live availability or purchasing.
+The product page build uses Vercel's production URL when the system environment variables are exposed. You can set `SITE_URL` to override it (for example `https://your-domain.example`). Either value adds absolute canonical and image URLs plus a sitemap. The showroom is still a demo, so Product structured data does not claim live availability or purchasing.
 
 ---
 

@@ -6,7 +6,8 @@ const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (char) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 }[char]));
 const safeJson = (value) => JSON.stringify(value).replace(/</g, '\\u003c');
-const siteUrl = process.env.SITE_URL?.replace(/\/$/, '');
+const productionHost = process.env.VERCEL_PROJECT_PRODUCTION_URL ?? process.env.VITE_VERCEL_PROJECT_PRODUCTION_URL;
+const siteUrl = (process.env.SITE_URL ?? (productionHost ? `https://${productionHost}` : undefined))?.replace(/\/$/, '');
 const template = await readFile('dist/index.html', 'utf8');
 const server = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' });
 
