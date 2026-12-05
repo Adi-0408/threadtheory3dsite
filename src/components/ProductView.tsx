@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowLeft, ChevronLeft, ChevronRight, Minus, Plus, RotateCw, Ruler, X } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, Minus, Plus, RotateCw, Ruler, Share2, X } from 'lucide-react';
 import { GarmentSize, Product, SIZE_GUIDE_MEASUREMENTS } from '../data/products';
+import { WARDROBE_ITEMS } from '../data/wardrobe';
 import { FlippableGarment } from './FlippableGarment';
 import { CursorMode } from './Cursor';
 import { RollingText } from './Nav';
@@ -15,6 +16,10 @@ interface ProductViewProps {
   onAddToBag: (product: Product, size: GarmentSize, quantity: number) => void;
   reducedMotion: boolean;
   onCursorMode: (mode: CursorMode) => void;
+  sizeGuideOpen?: boolean;
+  onOpenSizeGuide?: () => void;
+  onCloseSizeGuide?: () => void;
+  suspendHotkeys?: boolean;
 }
 
 export const ProductView: React.FC<ProductViewProps> = ({
@@ -26,15 +31,41 @@ export const ProductView: React.FC<ProductViewProps> = ({
   onAddToBag,
   reducedMotion,
   onCursorMode,
+  sizeGuideOpen: controlledSizeGuideOpen,
+  onOpenSizeGuide,
+  onCloseSizeGuide,
+  suspendHotkeys = false,
 }) => {
   const [side, setSide] = useState<'front' | 'back'>('front');
   const [selectedSize, setSelectedSize] = useState<GarmentSize | null>(null);
   const [quantity, setQuantity] = useState(1);
   const [sizeError, setSizeError] = useState(false);
   const [addedFeedback, setAddedFeedback] = useState(false);
-  const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
+  const [internalSizeGuideOpen, setInternalSizeGuideOpen] = useState(false);
   const [sheetExpanded, setSheetExpanded] = useState(false);
   const [slideDir, setSlideDir] = useState<1 | -1>(1);
+  const [shareFeedback, setShareFeedback] = useState(false);
+
+  const isControlledSizeGuide = controlledSizeGuideOpen !== undefined;
+  const sizeGuideOpen = isControlledSizeGuide
+    ? controlledSizeGuideOpen
+    : internalSizeGuideOpen;
+
+  const openSizeGuideModal = useCallback(() => {
+    if (onOpenSizeGuide) {
+      onOpenSizeGuide();
+    } else {
+      setInternalSizeGuideOpen(true);
+    }
+  }, [onOpenSizeGuide]);
+
+  const closeSizeGuideModal = useCallback(() => {
+    if (onCloseSizeGuide) {
+      onCloseSizeGuide();
+    } else {
+      setInternalSizeGuideOpen(false);
+    }
+  }, [onCloseSizeGuide]);
 
   // Reset per-product transient selections when switching products
   useEffect(() => {
@@ -43,15 +74,22 @@ export const ProductView: React.FC<ProductViewProps> = ({
     setQuantity(1);
     setSizeError(false);
     setAddedFeedback(false);
-  }, [product?.id]);
+    setShareFeedback(false);
+    if (!isControlledSizeGuide) {
+      setInternalSizeGuideOpen(false);
+    }
+  }, [product?.id, isControlledSizeGuide]);
 
   // Keyboard navigation: Escape closes, Left/Right switches garments
   useEffect(() => {
-    if (!product) return;
+    if (!product || suspendHotkeys) return;
 
     const handleKey = (e: KeyboardEvent) => {
       if (sizeGuideOpen) {
-        if (e.key === 'Escape') setSizeGuideOpen(false);
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          closeSizeGuideModal();
+        }
         return;
       }
       if (e.key === 'Escape') {
@@ -70,7 +108,7 @@ export const ProductView: React.FC<ProductViewProps> = ({
 
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [product, sizeGuideOpen, onClose, onNavigate]);
+  }, [product, suspendHotkeys, sizeGuideOpen, closeSizeGuideModal, onClose, onNavigate]);
 
   const handleAddClick = () => {
     if (!product) return;
@@ -84,9 +122,25 @@ export const ProductView: React.FC<ProductViewProps> = ({
     window.setTimeout(() => setAddedFeedback(false), 1400);
   };
 
+  const handleShare = async () => {
+    if (!product) return;
+    try {
+      const url = window.location.href;
+      if (navigator.share) await navigator.share({ title: product.name, text: product.tagline, url });
+      else await navigator.clipboard.writeText(url);
+      setShareFeedback(true);
+      window.setTimeout(() => setShareFeedback(false), 2400);
+    } catch { /* Sharing may be cancelled. */ }
+  };
+
   if (!product) return null;
 
   const { theme } = product;
+  const fitLabel = /oversized|boxy/i.test(product.fitNotes) ? 'Oversized / boxy'
+    : /relaxed|loose|generous/i.test(product.fitNotes) ? 'Relaxed'
+    : /tailored|slim/i.test(product.fitNotes) ? 'Tailored' : 'Studio fit';
+  const category = WARDROBE_ITEMS.find((item) => item.id === product.id)?.category;
+  const showTopwearChart = category !== 'bottoms' && category !== 'accessories';
   const mutedBorder = theme.isDark ? 'border-white/15' : 'border-[#141414]/15';
   const subtleBg = theme.isDark ? 'bg-white/[0.06]' : 'bg-[#141414]/[0.05]';
 
@@ -295,6 +349,10 @@ export const ProductView: React.FC<ProductViewProps> = ({
               </button>
 
               <div className="flex items-center gap-2">
+                <button type="button" onClick={handleShare} aria-label="Share this garment"
+                  className="inline-flex items-center gap-1 font-mono-tech text-[10px] uppercase tracking-[0.12em] opacity-75 hover:opacity-100">
+                  <Share2 className="w-3.5 h-3.5" /> {shareFeedback ? 'Link ready' : 'Share'}
+                </button>
                 <span className="font-mono-tech text-[10px] tracking-[0.18em] opacity-60 mr-1">
                   {String(productIndex + 1).padStart(2, '0')} / {String(totalProducts).padStart(2, '0')}
                 </span>
@@ -421,7 +479,7 @@ export const ProductView: React.FC<ProductViewProps> = ({
                 </span>
                 <button
                   type="button"
-                  onClick={() => setSizeGuideOpen(true)}
+                  onClick={openSizeGuideModal}
                   onMouseEnter={() => onCursorMode('pointer')}
                   onMouseLeave={() => onCursorMode('default')}
                   className="editorial-link inline-flex items-center gap-1.5 font-mono-tech text-[10px] uppercase tracking-[0.18em] opacity-75 hover:opacity-100"
@@ -459,7 +517,10 @@ export const ProductView: React.FC<ProductViewProps> = ({
                   );
                 })}
               </div>
-              <p className="mt-1.5 text-[11px] opacity-60">{product.fitNotes}</p>
+              <div className={`mt-3 rounded-xl border px-3 py-2.5 ${mutedBorder} ${subtleBg}`}>
+                <p className="font-mono-tech text-[10px] uppercase tracking-[0.15em] opacity-70">Fit · {fitLabel}</p>
+                <p className="mt-1 text-xs leading-relaxed">{product.fitNotes}</p>
+              </div>
             </motion.div>
 
             {/* Quantity Stepper + ADD TO BAG CTA */}
@@ -548,6 +609,9 @@ export const ProductView: React.FC<ProductViewProps> = ({
               <span className="font-mono-tech text-[10px] opacity-60">
                 {String(productIndex + 1).padStart(2, '0')} / {String(totalProducts).padStart(2, '0')}
               </span>
+              <button type="button" onClick={handleShare} aria-label="Share this garment" className="inline-flex items-center gap-1 text-[10px] font-mono-tech uppercase">
+                <Share2 className="w-3.5 h-3.5" /> {shareFeedback ? 'Link ready' : 'Share'}
+              </button>
             </div>
           </div>
 
@@ -573,7 +637,7 @@ export const ProductView: React.FC<ProductViewProps> = ({
                 </span>
                 <button
                   type="button"
-                  onClick={() => setSizeGuideOpen(true)}
+                  onClick={openSizeGuideModal}
                   className="font-mono-tech text-[10px] uppercase tracking-[0.16em] underline opacity-75"
                 >
                   Size Guide
@@ -603,6 +667,11 @@ export const ProductView: React.FC<ProductViewProps> = ({
                   );
                 })}
               </div>
+            </div>
+
+            <div className={`mt-3 rounded-xl border px-3 py-2.5 ${mutedBorder} ${subtleBg}`}>
+              <p className="font-mono-tech text-[10px] uppercase tracking-[0.15em] opacity-70">Fit · {fitLabel}</p>
+              <p className="mt-1 text-xs leading-relaxed">{product.fitNotes}</p>
             </div>
 
             <p className="mt-4 text-xs leading-relaxed opacity-80">{product.description}</p>
@@ -665,7 +734,7 @@ export const ProductView: React.FC<ProductViewProps> = ({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             className="fixed inset-0 z-[85] flex items-center justify-center p-4 bg-black/55 backdrop-blur-sm"
-            onClick={() => setSizeGuideOpen(false)}
+            onClick={closeSizeGuideModal}
           >
             <motion.div
               initial={{ opacity: 0, scale: 0.96, y: 12 }}
@@ -686,7 +755,7 @@ export const ProductView: React.FC<ProductViewProps> = ({
                 </div>
                 <button
                   type="button"
-                  onClick={() => setSizeGuideOpen(false)}
+                  onClick={closeSizeGuideModal}
                   aria-label="Close size guide"
                   className="w-8 h-8 rounded-full border border-[#141414]/15 flex items-center justify-center hover:bg-[#141414] hover:text-[#EFEDE8] transition-colors"
                 >
@@ -694,7 +763,10 @@ export const ProductView: React.FC<ProductViewProps> = ({
                 </button>
               </div>
 
-              <div className="mt-4 overflow-x-auto">
+              <p className="mt-4 text-sm leading-relaxed"><strong>Fit: {fitLabel}.</strong> {product.fitNotes}</p>
+              {showTopwearChart ? <p className="mt-2 text-xs text-[#63615C]">General topwear reference measurements. Exact measurements for this piece are not yet available.</p>
+                : <p className="mt-2 text-xs text-[#63615C]">Item-specific measurements are being prepared. Use the fit guidance above when choosing a size.</p>}
+              {showTopwearChart && <div className="mt-4 overflow-x-auto">
                 <table className="w-full text-left font-mono-tech text-[11px]">
                   <thead>
                     <tr className="border-b border-[#141414]/15 text-[#63615C] uppercase">
@@ -717,10 +789,10 @@ export const ProductView: React.FC<ProductViewProps> = ({
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </div>}
 
               <p className="mt-4 text-xs text-[#63615C]">
-                All garments are measured flat in our Paris studio. Tolerance ±0.5 cm.
+                For the best fit, compare these reference dimensions with a similar piece you own.
               </p>
             </motion.div>
           </motion.div>

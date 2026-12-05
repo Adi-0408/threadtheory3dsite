@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import Lenis from 'lenis';
 import gsap from 'gsap';
@@ -11,18 +11,37 @@ import { Preloader } from './components/Preloader';
 import { Cursor, CursorMode } from './components/Cursor';
 import { Nav, NavSection } from './components/Nav';
 import { Rack } from './components/Rack';
-import { CollectionShowcase } from './components/CollectionShowcase';
-import { ProductView } from './components/ProductView';
 import { BagDrawer, BagItem } from './components/BagDrawer';
 import { Checkout } from './components/Checkout';
 import { Story } from './components/Story';
 import { Lookbook } from './components/Lookbook';
 import { Footer } from './components/Footer';
+import { ShowroomHistorySnapshot, useShowroomHistory } from './hooks/useShowroomHistory';
 
 gsap.registerPlugin(ScrollTrigger);
 ScrollTrigger.config({ ignoreMobileResize: true });
 
 const BAG_STORAGE_KEY = 'thread-theory-bag-v1';
+const INTRO_STORAGE_KEY = 'thread-theory-intro-seen-v1';
+const ALL_PRODUCTS = WARDROBE_PRODUCTS;
+const CollectionShowcase = lazy(() => import('./components/CollectionShowcase').then((module) => ({ default: module.CollectionShowcase })));
+const ProductView = lazy(() => import('./components/ProductView').then((module) => ({ default: module.ProductView })));
+
+function hasSeenIntro(): boolean {
+  try { return Boolean(localStorage.getItem(INTRO_STORAGE_KEY)); }
+  catch { return false; }
+}
+
+function productIdFromPath(): string | null {
+  const match = window.location.pathname.match(/^\/product\/([^/]+)\/?$/);
+  if (!match) return null;
+  try { return decodeURIComponent(match[1]); }
+  catch { return null; }
+}
+
+function productPath(id: string): string {
+  return `/product/${encodeURIComponent(id)}/`;
+}
 
 interface PersistedBagEntry {
   productId: string;
@@ -58,11 +77,24 @@ function loadBagFromStorage(): BagItem[] {
 export function App() {
   const [reducedMotion, setReducedMotion] = useState(false);
 
-  // Play the opening on every fresh page load.
-  const [introPlayed, setIntroPlayed] = useState(false);
-  const [introPhase, setIntroPhase] = useState<'logo' | 'rail' | 'hangers' | 'wordmark' | 'done'>(
-    'logo'
+  // Play the opening once per browser, with replay available in the footer.
+  const [introPlayed, setIntroPlayed] = useState(() => {
+    return Boolean(productIdFromPath() || hasSeenIntro());
+  });
+  const [introPhase, setIntroPhase] = useState<'logo' | 'rail' | 'hangers' | 'wordmark' | 'done'>(() =>
+    productIdFromPath() || hasSeenIntro() ? 'done' : 'logo'
   );
+  const [collectionReady, setCollectionReady] = useState(false);
+
+  useEffect(() => {
+    const target = document.getElementById('collection');
+    if (!target || !('IntersectionObserver' in window)) { setCollectionReady(true); return; }
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) { setCollectionReady(true); observer.disconnect(); }
+    }, { rootMargin: '700px 0px' });
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, []);
 
   // Navigation & Rack Filtering (New Arrivals is the working interactive rack at top)
   const [activeSection, setActiveSection] = useState<NavSection>('new-arrivals');
@@ -70,7 +102,24 @@ export function App() {
   const [activeRackIndex, setActiveRackIndex] = useState(1); // Centered on Riviera Bowling Shirt
 
   // Selected Product inspection state
-  const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
+  const [selectedProductId, setSelectedProductId] = useState<string | null>(() => {
+    const id = productIdFromPath();
+    return id && ALL_PRODUCTS.some((product) => product.id === id) ? id : null;
+  });
+  const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
+
+  useEffect(() => {
+    const product = ALL_PRODUCTS.find((item) => item.id === selectedProductId);
+    document.title = product ? `${product.name} | THREAD THEORY®` : 'THREAD THEORY® — Interactive Fashion Showroom';
+    const description = product?.description ?? 'Explore the Thread Theory interactive fashion showroom and complete collection.';
+    let meta = document.querySelector<HTMLMetaElement>('meta[name="description"]');
+    if (!meta) {
+      meta = document.createElement('meta');
+      meta.name = 'description';
+      document.head.appendChild(meta);
+    }
+    meta.content = description;
+  }, [selectedProductId]);
 
   // Shopping Bag & Checkout state (persisted in localStorage)
   const [bagItems, setBagItems] = useState<BagItem[]>(loadBagFromStorage);
@@ -81,6 +130,8 @@ export function App() {
   const [cursorMode, setCursorMode] = useState<CursorMode>('default');
 
   const lenisRef = useRef<Lenis | null>(null);
+  const activeSectionRef = useRef<NavSection>(activeSection);
+  activeSectionRef.current = activeSection;
 
   // Respect prefers-reduced-motion media query dynamically
   useEffect(() => {
@@ -145,7 +196,9 @@ export function App() {
   }, [rackFilter]);
 
   // Track whether ProductView was opened from the filtered rack vs full shelves/story/lookbook
-  const [inspectScope, setInspectScope] = useState<'rack' | 'all' | 'collection'>('rack');
+  const [inspectScope, setInspectScope] = useState<'rack' | 'all' | 'collection'>(() =>
+    productIdFromPath() ? 'collection' : 'rack'
+  );
   const [collectionInspectionList, setCollectionInspectionList] = useState<Product[]>(WARDROBE_PRODUCTS);
 
   const inspectionList = useMemo(
@@ -246,26 +299,85 @@ export function App() {
     [reducedMotion]
   );
 
-  const handleSelectSection = useCallback(
+  const navigateScrollToSection = useCallback(
     (section: NavSection) => {
-      if (selectedProductId) setSelectedProductId(null);
-
       if (section === 'new-arrivals') {
         setRackFilter('new');
         setActiveSection('new-arrivals');
         scrollToElement(0);
-      } else if (section === 'collection') {
-        setActiveSection('collection');
-        scrollToElement('#collection');
-      } else if (section === 'story') {
-        setActiveSection('story');
-        scrollToElement('#story');
-      } else if (section === 'lookbook') {
-        setActiveSection('lookbook');
-        scrollToElement('#lookbook');
+      } else {
+        setActiveSection(section);
+        scrollToElement(`#${section}`);
       }
     },
-    [selectedProductId, scrollToElement]
+    [scrollToElement]
+  );
+
+  const initialHistoryProductId = useRef<string | null>(selectedProductId).current;
+
+  const formatShowroomUrl = useCallback((snapshot: ShowroomHistorySnapshot) => {
+    return snapshot.selectedProductId ? productPath(snapshot.selectedProductId) : '/';
+  }, []);
+
+  const handleApplyHistorySnapshot = useCallback((snapshot: ShowroomHistorySnapshot) => {
+    setSelectedProductId(snapshot.selectedProductId);
+    setSizeGuideOpen(snapshot.sizeGuideOpen);
+    setBagOpen(snapshot.bagOpen);
+    setCheckoutOpen(snapshot.checkoutOpen);
+    if (snapshot.selectedProductId) {
+      setInspectScope((prev) => (prev === 'rack' ? 'collection' : prev));
+    } else if (!snapshot.bagOpen && !snapshot.checkoutOpen) {
+      setActiveSection(snapshot.section);
+      if (snapshot.section === 'new-arrivals' && snapshot.layer !== 'stage') {
+        setRackFilter('new');
+      }
+    }
+    setCursorMode('default');
+  }, []);
+
+  const handleRestoreSectionScroll = useCallback(
+    (snapshot: ShowroomHistorySnapshot) => {
+      if (snapshot.layer === 'stage') {
+        setActiveSection(snapshot.section);
+        scrollToElement(snapshot.scrollY);
+        return;
+      }
+      if (snapshot.layer === 'root') {
+        navigateScrollToSection('new-arrivals');
+        return;
+      }
+      navigateScrollToSection(snapshot.section);
+    },
+    [navigateScrollToSection, scrollToElement]
+  );
+
+  const showroomHistory = useShowroomHistory({
+    initialProductId: initialHistoryProductId,
+    getCurrentSection: () => activeSectionRef.current,
+    formatUrl: formatShowroomUrl,
+    onApplySnapshot: handleApplyHistorySnapshot,
+    onRestoreSectionScroll: handleRestoreSectionScroll,
+  });
+
+  const handleSelectSection = useCallback(
+    (section: NavSection) => {
+      if (selectedProductId || sizeGuideOpen || bagOpen || checkoutOpen) {
+        setSelectedProductId(null);
+        setSizeGuideOpen(false);
+        setBagOpen(false);
+        setCheckoutOpen(false);
+      }
+      showroomHistory.openSection(section);
+      navigateScrollToSection(section);
+    },
+    [
+      selectedProductId,
+      sizeGuideOpen,
+      bagOpen,
+      checkoutOpen,
+      showroomHistory,
+      navigateScrollToSection,
+    ]
   );
 
   const handleOpenProduct = useCallback(
@@ -277,10 +389,14 @@ export function App() {
         const idx = displayedProducts.findIndex((p) => p.id === product.id);
         if (idx !== -1) setActiveRackIndex(idx);
       }
+      setSizeGuideOpen(false);
+      setBagOpen(false);
+      setCheckoutOpen(false);
       setSelectedProductId(product.id);
       setCursorMode('default');
+      showroomHistory.openProduct(product.id);
     },
-    [displayedProducts]
+    [displayedProducts, showroomHistory]
   );
 
   const handleNavigateProduct = useCallback(
@@ -290,13 +406,16 @@ export function App() {
         : WARDROBE_PRODUCTS;
       const currentIdx = list.findIndex((p) => p.id === selectedProductId);
       const nextIdx = (currentIdx + dir + list.length) % list.length;
-      setSelectedProductId(list[nextIdx].id);
-      const rackIdx = displayedProducts.findIndex((p) => p.id === list[nextIdx].id);
+      const nextId = list[nextIdx].id;
+      setSizeGuideOpen(false);
+      setSelectedProductId(nextId);
+      showroomHistory.switchProduct(nextId);
+      const rackIdx = displayedProducts.findIndex((p) => p.id === nextId);
       if (rackIdx !== -1) {
         setActiveRackIndex(rackIdx);
       }
     },
-    [inspectionList, displayedProducts, selectedProductId]
+    [inspectionList, displayedProducts, selectedProductId, showroomHistory]
   );
 
   const handleAddToBag = useCallback(
@@ -338,15 +457,28 @@ export function App() {
 
   const handleReplayIntro = useCallback(() => {
     setSelectedProductId(null);
+    setSizeGuideOpen(false);
+    setBagOpen(false);
+    setCheckoutOpen(false);
+    showroomHistory.resetToShowroomRoot();
+    try { localStorage.removeItem(INTRO_STORAGE_KEY); } catch { /* Storage can be disabled. */ }
     scrollToElement(0);
     setIntroPhase('logo');
     setIntroPlayed(false);
-  }, [scrollToElement]);
+  }, [scrollToElement, showroomHistory]);
 
   const handleIntroComplete = useCallback(() => {
     setIntroPlayed(true);
     setIntroPhase('done');
+    try { localStorage.setItem(INTRO_STORAGE_KEY, '1'); } catch { /* Storage can be disabled. */ }
   }, []);
+
+  const handleCloseProduct = useCallback(() => {
+    showroomHistory.closeLayer('product', () => {
+      setSizeGuideOpen(false);
+      setSelectedProductId(null);
+    });
+  }, [showroomHistory]);
 
   const bagTotalCount = bagItems.reduce((sum, item) => sum + item.quantity, 0);
   const isDarkNavTheme = Boolean(
@@ -379,7 +511,10 @@ export function App() {
         activeSection={activeSection}
         onSelectSection={handleSelectSection}
         bagCount={bagTotalCount}
-        onOpenBag={() => setBagOpen(true)}
+        onOpenBag={() => {
+          setBagOpen(true);
+          showroomHistory.openBag();
+        }}
         isDarkTheme={isDarkNavTheme}
         isScrolled={scrolledPastHero}
         visible={introPhase === 'done' || Boolean(selectedProduct)}
@@ -407,15 +542,19 @@ export function App() {
           onScrollToCollection={() => handleSelectSection('collection')}
         />
 
-        <CollectionShowcase
-          onSelectProduct={(product, list) => {
-            setCollectionInspectionList(list);
-            handleOpenProduct(product, undefined, 'collection');
-          }}
-          onQuickAdd={(product, size) => handleAddToBag(product, size, 1)}
-          reducedMotion={reducedMotion}
-          onCursorMode={setCursorMode}
-        />
+        <div id="collection" className="min-h-[900px] bg-[#E9E6DF]">
+          {collectionReady && <Suspense fallback={<div className="min-h-[900px]" aria-label="Loading collection" />}>
+            <CollectionShowcase
+              onSelectProduct={(product, list) => {
+                setCollectionInspectionList(list);
+                handleOpenProduct(product, undefined, 'collection');
+              }}
+              onQuickAdd={(product, size) => handleAddToBag(product, size, 1)}
+              reducedMotion={reducedMotion}
+              onCursorMode={setCursorMode}
+            />
+          </Suspense>}
+        </div>
 
         <Story
           onSelectProduct={(p) => handleOpenProduct(p)}
@@ -438,7 +577,7 @@ export function App() {
       />
 
       {/* Product Selection Inspection Experience */}
-      <AnimatePresence>
+      <Suspense fallback={null}><AnimatePresence>
         {selectedProduct && (
           <ProductView
             product={selectedProduct}
@@ -448,25 +587,35 @@ export function App() {
                 ? inspectionList.length
                 : WARDROBE_PRODUCTS.length
             }
-            onClose={() => setSelectedProductId(null)}
+            onClose={handleCloseProduct}
             onNavigate={handleNavigateProduct}
             onAddToBag={handleAddToBag}
             reducedMotion={reducedMotion}
             onCursorMode={setCursorMode}
+            sizeGuideOpen={sizeGuideOpen}
+            onOpenSizeGuide={() => {
+              setSizeGuideOpen(true);
+              showroomHistory.openSizeGuide();
+            }}
+            onCloseSizeGuide={() =>
+              showroomHistory.closeLayer('size-guide', () => setSizeGuideOpen(false))
+            }
+            suspendHotkeys={bagOpen || checkoutOpen}
           />
         )}
-      </AnimatePresence>
+      </AnimatePresence></Suspense>
 
       {/* Slide-out Shopping Bag Drawer (always layers cleanly above ProductView) */}
       <BagDrawer
         isOpen={bagOpen}
         items={bagItems}
-        onClose={() => setBagOpen(false)}
+        onClose={() => showroomHistory.closeLayer('bag', () => setBagOpen(false))}
         onUpdateQty={handleUpdateQty}
         onRemoveItem={handleRemoveItem}
         onProceedCheckout={() => {
           setBagOpen(false);
           setCheckoutOpen(true);
+          showroomHistory.proceedToCheckout();
         }}
         onCursorMode={setCursorMode}
       />
@@ -475,7 +624,7 @@ export function App() {
       <Checkout
         isOpen={checkoutOpen}
         items={bagItems}
-        onClose={() => setCheckoutOpen(false)}
+        onClose={() => showroomHistory.closeLayer('checkout', () => setCheckoutOpen(false))}
         onOrderComplete={() => setBagItems([])}
         onCursorMode={setCursorMode}
       />

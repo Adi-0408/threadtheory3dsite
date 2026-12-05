@@ -28,12 +28,17 @@ npm run preview
 
 Import this repository as a Vite project. Use `npm run build` as the build command and `dist` as the output directory. No environment variables are required for the local demo storefront.
 
+Set `SITE_URL` to the public origin during production builds (for example `https://your-domain.example`). This adds absolute canonical and image URLs to the generated product pages. The showroom is still a demo, so Product structured data does not claim live availability or purchasing.
+
 ---
 
 ## Features
 
-- **Cinematic Opening Sequence**: Editorial Thread Theory splash with an animated monogram, wordmark, progress line, and lift transition into the showroom. Plays on every page load, supports reduced motion, and can be skipped with the button or `Esc` and replayed from the footer.
-- **Animated Collection**: Browse all 56 pieces through a capsule filtered showroom rail with spring transitions, garment rotation, quick add sizes, and direct product inspection.
+- **Cinematic Opening Sequence**: Editorial Thread Theory splash with an animated monogram, wordmark, progress line, and lift transition into the showroom. Plays on the first visit in a browser, supports reduced motion, and can be skipped with the button or `Esc` and replayed from the footer.
+- **Animated Collection**: Browse all 56 pieces through a capsule filtered showroom rail with spring transitions, garment rotation, quick add sizes, and direct product inspection. Search by name, colour, collection, or description and sort by price or name.
+- **Shareable Product Pages**: Each garment has a `/product/<id>/` URL. The build generates 56 HTML pages with product-specific titles, descriptions, social preview tags, images, and Product structured data. Share buttons open the device share sheet or copy the link.
+- **Fit Guidance**: Product views display fit notes beside size selection. The measurement chart is labelled as a general topwear reference while exact measurements are unavailable.
+- **Deferred Collection Loading**: The collection module loads as visitors approach it; return visits skip the opening sequence.
 - **Physics-Driven Interactive Clothing Rack**: Drag with mouse, swipe on touch, use horizontal/vertical trackpad wheel, Prev/Next buttons, or keyboard arrows (`←` / `→`). Garments hang from a brushed chrome rail and swing proportionally to velocity around their hanger hooks with clamped pendulum damping and rubber-band edge elasticity.
 - **Hover Front-to-Back Rotation**: Hovering any hanging shirt smoothly turns it (and its hanger) around its vertical axis (`rotateY` with perspective), swapping cleanly to the back at the edge-on midpoint with responsive lighting and shadow.
 - **Immersive Product Selection View**: Clicking a garment transitions the background theme, vignette, pattern overlay, and oversized tone-on-tone ghost wordmark while sliding in staggered editorial details, fabric specs, size selector (`XS–XL`), size guide modal, and mobile draggable bottom sheet.

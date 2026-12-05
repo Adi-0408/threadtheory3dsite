@@ -175,7 +175,13 @@ function buildProductFromSpec(spec: NewWardrobeSpec): Product {
     tagline: `${spec.colorway} architectural piece from ${CAPSULE_LABEL[spec.capsule]}.`,
     description: spec.description,
     fabricDetails: spec.fabricDetails,
-    fitNotes: 'Engineered luxury showroom proportion true to Atelier block.',
+    fitNotes: spec.type === 'trousers' || spec.type === 'cargo' || spec.type === 'shorts'
+      ? 'Relaxed lower-body cut. Compare your waist and preferred rise with a garment you own before selecting a size.'
+      : spec.type === 'cap' || spec.type === 'tote'
+        ? 'Accessory sizing. Check the product details before selecting a size.'
+        : spec.type === 'oversized-tee' || spec.type === 'hoodie'
+          ? 'Oversized fit with room through the body. Choose your usual size for the intended silhouette.'
+          : 'Relaxed studio fit. Compare the cut with a similar garment you own before selecting a size.',
     sizes: spec.sizes ?? SIZES,
     colorName: spec.colorway,
     swatchHex: spec.baseHex,

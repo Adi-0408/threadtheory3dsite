@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useScroll, useTransform } from 'framer-motion';
-import { ArrowLeft, ArrowRight, ArrowUpRight, RotateCw } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ArrowUpRight, RotateCw, Search } from 'lucide-react';
 import { WARDROBE_ITEMS } from '../data/wardrobe';
 import type { WardrobeCapsuleId, WardrobeFilterCategory } from '../data/wardrobe';
 import type { GarmentSize, Product } from '../data/products';
@@ -8,6 +8,7 @@ import type { CursorMode } from './Cursor';
 
 type CapsuleFilter = 'all' | WardrobeCapsuleId;
 type CategoryFilter = WardrobeFilterCategory;
+type SortOrder = 'featured' | 'price-low' | 'price-high' | 'name';
 
 interface CollectionShowcaseProps {
   onSelectProduct: (product: Product, visibleProducts: Product[]) => void;
@@ -40,6 +41,8 @@ export const CollectionShowcase: React.FC<CollectionShowcaseProps> = ({
 }) => {
   const [capsule, setCapsule] = useState<CapsuleFilter>('all');
   const [category, setCategory] = useState<CategoryFilter>('all');
+  const [query, setQuery] = useState('');
+  const [sortOrder, setSortOrder] = useState<SortOrder>('featured');
   const [activeIndex, setActiveIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [addedSize, setAddedSize] = useState<GarmentSize | null>(null);
@@ -61,13 +64,18 @@ export const CollectionShowcase: React.FC<CollectionShowcaseProps> = ({
     return () => resize.disconnect();
   }, []);
 
-  const items = useMemo(
-    () => WARDROBE_ITEMS.filter((item) =>
+  const items = useMemo(() => {
+    const needle = query.trim().toLocaleLowerCase();
+    const matches = WARDROBE_ITEMS.filter((item) =>
       (capsule === 'all' || item.capsule === capsule) &&
-      (category === 'all' || item.category === category)
-    ),
-    [capsule, category]
-  );
+      (category === 'all' || item.category === category) &&
+      (!needle || `${item.name} ${item.colorway} ${item.product.collection} ${item.product.description}`.toLocaleLowerCase().includes(needle))
+    );
+    if (sortOrder === 'price-low') matches.sort((a, b) => a.price - b.price);
+    if (sortOrder === 'price-high') matches.sort((a, b) => b.price - a.price);
+    if (sortOrder === 'name') matches.sort((a, b) => a.name.localeCompare(b.name));
+    return matches;
+  }, [capsule, category, query, sortOrder]);
   const visibleProducts = useMemo(() => items.map((item) => item.product), [items]);
   const current = items[Math.min(activeIndex, Math.max(0, items.length - 1))];
   const activeCapsule = CAPSULES.find((entry) => entry.id === capsule) ?? CAPSULES[0];
@@ -102,6 +110,13 @@ export const CollectionShowcase: React.FC<CollectionShowcaseProps> = ({
     wheelDistance.current = 0;
   };
 
+  const resetPosition = () => {
+    setActiveIndex(0);
+    setFlipped(false);
+    setAddedSize(null);
+    wheelDistance.current = 0;
+  };
+
   const goTo = (index: number) => {
     setActiveIndex(Math.max(0, Math.min(items.length - 1, index)));
     setFlipped(false);
@@ -126,7 +141,7 @@ export const CollectionShowcase: React.FC<CollectionShowcaseProps> = ({
   };
 
   return (
-    <section ref={sectionRef} id="collection" data-cursor-surface="light" className="relative bg-[#E9E6DF] text-[#171715] pt-36 sm:pt-32 pb-16 sm:pb-24 overflow-hidden">
+    <section ref={sectionRef} data-cursor-surface="light" className="relative bg-[#E9E6DF] text-[#171715] pt-36 sm:pt-32 pb-16 sm:pb-24 overflow-hidden">
       <div className="max-w-[1600px] mx-auto px-5 sm:px-9 lg:px-12">
         <motion.div initial={reducedMotion ? false : { opacity: 0, y: 28 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.25 }} transition={{ duration: 0.75, ease: [0.16, 1, 0.3, 1] }} className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6 border-b border-[#171715]/15 pb-7">
           <div>
@@ -154,6 +169,25 @@ export const CollectionShowcase: React.FC<CollectionShowcaseProps> = ({
           <span className="ml-auto shrink-0 font-mono-tech text-[10px] tracking-[0.18em] text-[#777169]">{String(items.length).padStart(2, '0')} PIECES</span>
         </div>
 
+        <div className="mt-4 flex flex-col sm:flex-row gap-3 sm:items-center">
+          <label className="relative flex-1 max-w-xl">
+            <span className="sr-only">Search the collection</span>
+            <Search size={16} aria-hidden="true" className="absolute left-4 top-1/2 -translate-y-1/2 text-[#777169]" />
+            <input type="search" value={query} onChange={(event) => { setQuery(event.target.value); resetPosition(); }}
+              placeholder="Search pieces, colours or fabrics" className="w-full rounded-full border border-[#171715]/20 bg-white/60 py-3 pl-11 pr-4 text-sm outline-none focus:border-[#171715]" />
+          </label>
+          <label className="flex items-center gap-3 font-mono-tech text-[10px] uppercase tracking-[0.15em] text-[#625E57]">
+            Sort by
+            <select value={sortOrder} onChange={(event) => { setSortOrder(event.target.value as SortOrder); resetPosition(); }}
+              className="min-h-11 rounded-full border border-[#171715]/20 bg-white/60 px-4 text-xs text-[#171715] focus:border-[#171715]">
+              <option value="featured">Featured</option>
+              <option value="price-low">Price: low to high</option>
+              <option value="price-high">Price: high to low</option>
+              <option value="name">Name: A to Z</option>
+            </select>
+          </label>
+        </div>
+
         <div ref={stageRef} onPointerDown={(event) => { pointerStart.current = { x: event.clientX, y: event.clientY }; }} onPointerUp={onPointerUp} onPointerCancel={() => { pointerStart.current = null; }}
           className="relative mt-5 h-[min(78svh,760px)] min-h-[540px] overflow-hidden border border-[#171715]/15 bg-[#F2EFE9] select-none touch-pan-y"
           style={{ background: 'radial-gradient(ellipse 72% 80% at 50% 42%, #FCFAF5 0%, #EAE6DD 70%, #D7D0C5 100%)' }}>
@@ -178,8 +212,8 @@ export const CollectionShowcase: React.FC<CollectionShowcaseProps> = ({
 
           {items.length === 0 ? (
             <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-8">
-              <p className="font-expanded text-3xl font-semibold">No pieces in this edit.</p>
-              <button type="button" onClick={() => selectFilter(capsule, 'all')} className="mt-4 border-b border-[#171715] pb-1 font-mono-tech text-xs uppercase tracking-widest">View all categories</button>
+              <p className="font-expanded text-3xl font-semibold">No matching pieces.</p>
+              <button type="button" onClick={() => { setQuery(''); setSortOrder('featured'); selectFilter('all', 'all'); }} className="mt-4 border-b border-[#171715] pb-1 font-mono-tech text-xs uppercase tracking-widest">Clear search and filters</button>
             </div>
           ) : (
             <AnimatePresence initial={false}>
